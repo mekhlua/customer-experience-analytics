@@ -1,52 +1,54 @@
-from google_play_scraper import Sort, reviews
-import pandas as pd
-# Define the banks and their app IDs
-apps = {
-    "CBE": 'com.combanketh.mobilebanking' , 
-    "BOA": 'com.boa.boaMobileBanking',  
-    "Dashen":'com.dashen.dashensuperapp'  
-}
+"""Download the newest Google Play reviews for three Ethiopian banking apps."""
+import unicodedata
+from pathlib import Path
 
-def scrape_reviews(app_id):
-    result, _ = reviews(
-        app_id,
-        lang='en',
-        country='ET',
-        sort=Sort.MOST_RELEVANT,
-        count=400  # Number of reviews to scrape
-    )
+import pandas as pd
+
+APPS = {
+    "CBE": "com.combanketh.mobilebanking",
+    "BOA": "com.boa.boaMobileBanking",
+    "Dashen": "com.dashen.dashensuperapp",
+}
+REVIEWS_PER_BANK = 1000
+OUT = Path("data/reviews_clean.csv")
+
+
+def scrape_reviews(app_id, count=REVIEWS_PER_BANK):
+    from google_play_scraper import Sort, reviews
+
+    # NEWEST, not MOST_RELEVANT: Google picks the "relevant" ones, which skews the sample.
+    result, _ = reviews(app_id, lang="en", country="et", sort=Sort.NEWEST, count=count)
     return result
 
-all_reviews = []
 
-for bank, app_id in apps.items():
-    bank_reviews = scrape_reviews(app_id)
-    for review in bank_reviews:
-        review['bank'] = bank
-        all_reviews.append(review)
+def clean_reviews(raw):
+    """Keep only the useful columns. Usernames are used to find duplicates, then dropped."""
+    df = raw.dropna(subset=["content", "score", "at"]).copy()
+    # NFKC turns decorative letters (bold "𝗯𝗮𝗱") into normal ones ("bad").
+    df["review"] = df["content"].map(
+        lambda t: " ".join(unicodedata.normalize("NFKC", str(t)).split())
+    )
+    df = df[df["review"] != ""]
+    df = df.drop_duplicates(subset=["bank", "userName", "review"])
+    df["date"] = pd.to_datetime(df["at"]).dt.strftime("%Y-%m-%d")
+    df = df.rename(columns={"score": "rating"})
+    df["source"] = "Google Play"
+    return df[["review", "rating", "date", "bank", "source"]].reset_index(drop=True)
 
-# Convert to DataFrame
-df = pd.DataFrame(all_reviews)
 
-# Preprocessing
-df = df.drop_duplicates(subset=['content', 'userName'])  # Remove duplicates
-df = df.dropna(subset=['content', 'score', 'at'])        # Remove rows with missing essential data
+def main():
+    rows = []
+    for bank, app_id in APPS.items():
+        found = scrape_reviews(app_id)
+        if not found:
+            raise SystemExit(f"No reviews came back for {bank}. Check the app id: {app_id}")
+        rows += [{**review, "bank": bank} for review in found]
+    df = clean_reviews(pd.DataFrame(rows))
+    OUT.parent.mkdir(exist_ok=True)
+    df.to_csv(OUT, index=False)
+    print(df.groupby("bank")["date"].agg(["count", "min", "max"]))
+    print(f"Saved {len(df)} reviews to {OUT}")
 
-# Normalize date
-df['date'] = pd.to_datetime(df['at']).dt.strftime('%Y-%m-%d')
 
-# Select and rename columns
-df_clean = df.rename(columns={
-    'content': 'review',
-    'score': 'rating',
-    'date': 'date',
-    'bank': 'bank'
-})
-df_clean['source'] = 'Google Play'
-df_clean = df_clean[['review', 'rating', 'date', 'bank', 'source']]
-
-# Save cleaned data
-df_clean.to_csv('reviews_clean.csv', index=False)
-print("Preprocessing completed! Cleaned reviews saved to reviews_clean.csv.")
-
-# feat: add preprocessing and cleaning for scraped reviews
+if __name__ == "__main__":
+    main()

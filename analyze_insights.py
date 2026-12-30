@@ -1,78 +1,90 @@
-import pandas as pd
+"""Compare the banks and draw the charts. Every number is calculated from the reviews."""
+import json
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from wordcloud import WordCloud
-from collections import Counter
+import pandas as pd
 
-def safe_print(text):
-    print(text.encode('ascii', errors='ignore').decode())
+from thematic_analysis import THEMES
 
-# Load the processed reviews with sentiment
-df = pd.read_csv('reviews_with_sentiment.csv')
-# Count of each sentiment per bank
-sentiment_counts = df.groupby(['bank', 'sentiment_label']).size().unstack(fill_value=0)
-print(sentiment_counts)
+REVIEWS = "data/reviews_with_sentiment.csv"
+THEME_TABLE = "results/themes.csv"
+BANKS = ["CBE", "BOA", "Dashen"]
+BLUE, GREY, INK, MUTED = "#257de0", "#d5d8dc", "#191919", "#666666"
 
-avg_rating = df.groupby('bank')['rating'].mean()
-print(avg_rating)
 
-for bank in df['bank'].unique():
-    # Top words
-    reviews = df[df['bank'] == bank]['review'].str.cat(sep=' ').lower().split()
-    common_words = Counter(reviews).most_common(10)
-    print(f"Top words for {bank}: {common_words}")
+def compare_ratings(df):
+    """Compare banks over the same dates. CBE gets reviews faster, so its 1,000 are newer."""
+    start = df.groupby("bank")["date"].min().max()
+    same = df[df["date"] >= start]
+    table = same.groupby("bank")["rating"].agg(
+        reviews="size", average="mean", low_star_percent=lambda r: 100 * (r <= 2).mean()
+    ).round({"average": 2, "low_star_percent": 1})
+    return start, same["date"].max(), table.reindex(BANKS)
 
-    # Sample positive and negative reviews
-    pos_reviews = df[(df['bank'] == bank) & (df['sentiment_label'] == 'positive')]['review']
-    neg_reviews = df[(df['bank'] == bank) & (df['sentiment_label'] == 'negative')]['review']
-    if not pos_reviews.empty:
-        safe_print(f"{bank} - Sample Positive Review: {pos_reviews.iloc[0]}")
-    else:
-        print(f"{bank} - No positive reviews found.")
-    if not neg_reviews.empty:
-        safe_print(f"{bank} - Sample Negative Review: {neg_reviews.iloc[0]}")
-    else:
-        print(f"{bank} - No negative reviews found.")
 
-    # Generate Word Cloud
-    text = df[df['bank'] == bank]['review'].str.cat(sep=' ')
-    wordcloud = WordCloud(width=800, height=400, background_color='white').generate(text)
-    plt.figure(figsize=(10, 5))
-    plt.imshow(wordcloud, interpolation='bilinear')
-    plt.axis('off')
-    plt.title(f'Word Cloud for {bank}')
-    plt.savefig(f'wordcloud_{bank}.png')
-    plt.show()
+def top_themes(themes, n=3):
+    named = themes[themes["theme"].isin(THEMES)].sort_values("reviews", ascending=False)
+    return {bank: named[named["bank"] == bank].head(n)[["theme", "reviews", "percent"]]
+            .to_dict("records") for bank in BANKS}
 
-# Sentiment distribution per bank (stacked bar chart)
-sentiment_counts.plot(kind='bar', stacked=True)
-plt.title('Sentiment Distribution per Bank')
-plt.xlabel('Bank')
-plt.ylabel('Number of Reviews')
-plt.legend(title='Sentiment')
-plt.tight_layout()
-plt.savefig('sentiment_distribution.png')
-plt.show()
 
-# Bank-specific insights
-bank_insights = {
-    "CBE": {
-        "Drivers": ["fast", "easy", "reliable"],
-        "Pain Points": ["occasional crashes", "login issues"],
-        "Recommendation": "Focus on fixing crash bugs and improving login stability."
-    },
-    "BOA": {
-        "Drivers": ["simple interface"],
-        "Pain Points": ["frequent errors", "slow performance"],
-        "Recommendation": "Prioritize performance optimization and error handling."
-    },
-    "Dashen": {
-        "Drivers": ["good service", "fast transactions"],
-        "Pain Points": ["update issues", "support delays"],
-        "Recommendation": "Improve update process and customer support response time."
-    }
-}
+def style(ax):
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0, colors=INK)
+    ax.set_xticks([])
 
-for bank, insights in bank_insights.items():
-    print(f"\n{bank} Insights:")
-    for key, value in insights.items():
-        print(f"- {key}: {', '.join(value) if isinstance(value, list) else value}")
+
+def draw_themes(themes, path):
+    order = (themes[themes["theme"].isin(THEMES)].groupby("theme")["percent"].mean()
+             .sort_values().index)
+    fig, axes = plt.subplots(1, 3, figsize=(11, 4.6), sharey=True, sharex=True)
+    for ax, bank in zip(axes, BANKS):
+        data = themes[themes["bank"] == bank].set_index("theme")
+        values = data.loc[order, "percent"]
+        top = values.nlargest(3).index
+        ax.barh(order, values, color=[BLUE if t in top else GREY for t in order], height=0.65)
+        for y, value in enumerate(values):
+            ax.text(value + 0.4, y, f"{value:.0f}%", va="center", color=INK, fontsize=9)
+        ax.set_title(f"{bank}\n{data['low_star_reviews'].iloc[0]} low-star reviews",
+                     loc="left", fontsize=11, color=INK)
+        style(ax)
+    fig.suptitle("What 1 and 2 star reviews mention (each bank's top 3 in blue)",
+                 x=0.01, ha="left", fontsize=13, weight="bold", color=INK)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor="white")
+    plt.close(fig)
+
+
+def draw_ratings(table, start, end, path):
+    fig, ax = plt.subplots(figsize=(7, 2.6))
+    data = table.sort_values("low_star_percent")
+    names = [f"{b} ({int(r.reviews)} reviews)" for b, r in data.iterrows()]
+    ax.barh(names, data["low_star_percent"], color=BLUE, height=0.55)
+    for y, value in enumerate(data["low_star_percent"]):
+        ax.text(value + 0.4, y, f"{value:.0f}%", va="center", color=INK)
+    ax.set_title("Share of reviews with 1 or 2 stars", loc="left", weight="bold", color=INK)
+    style(ax)
+    fig.text(0.01, 0.02, f"Same period for all banks: {start} to {end}", color=MUTED, fontsize=8)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.savefig(path, dpi=150, facecolor="white")
+    plt.close(fig)
+
+
+def main():
+    df = pd.read_csv(REVIEWS, keep_default_na=False)
+    themes = pd.read_csv(THEME_TABLE)
+    start, end, table = compare_ratings(df)
+    draw_themes(themes, "results/themes.png")
+    draw_ratings(table, start, end, "results/low_star_share.png")
+    summary = {"same_period": [start, end], "ratings": table.to_dict("index"),
+               "top_themes": top_themes(themes)}
+    with open("results/summary.json", "w") as file:
+        json.dump(summary, file, indent=2)
+    print(table.to_string())
+    print(json.dumps(summary["top_themes"], indent=1))
+
+
+if __name__ == "__main__":
+    main()
