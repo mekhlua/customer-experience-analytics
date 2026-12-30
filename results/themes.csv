@@ -1,0 +1,31 @@
+bank,theme,reviews,low_star_reviews,percent
+BOA,Crashes and errors,44,285,15.4
+BOA,Does not work or open,50,285,17.5
+BOA,Slow or loading,25,285,8.8
+BOA,Updates,23,285,8.1
+BOA,Network and sync,10,285,3.5
+BOA,Transfers and payments,28,285,9.8
+BOA,Login and account access,24,285,8.4
+BOA,Phone compatibility,15,285,5.3
+BOA,Customer support,2,285,0.7
+BOA,(no theme found),136,285,47.7
+CBE,Crashes and errors,17,152,11.2
+CBE,Does not work or open,20,152,13.2
+CBE,Slow or loading,4,152,2.6
+CBE,Updates,23,152,15.1
+CBE,Network and sync,22,152,14.5
+CBE,Transfers and payments,23,152,15.1
+CBE,Login and account access,7,152,4.6
+CBE,Phone compatibility,6,152,3.9
+CBE,Customer support,1,152,0.7
+CBE,(no theme found),75,152,49.3
+Dashen,Crashes and errors,27,236,11.4
+Dashen,Does not work or open,37,236,15.7
+Dashen,Slow or loading,35,236,14.8
+Dashen,Updates,26,236,11.0
+Dashen,Network and sync,6,236,2.5
+Dashen,Transfers and payments,37,236,15.7
+Dashen,Login and account access,20,236,8.5
+Dashen,Phone compatibility,6,236,2.5
+Dashen,Customer support,4,236,1.7
+Dashen,(no theme found),103,236,43.6
