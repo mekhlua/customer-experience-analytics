@@ -1,0 +1,76 @@
+{
+  "same_period": [
+    "2026-08-25",
+    "2026-12-28"
+  ],
+  "ratings": {
+    "CBE": {
+      "reviews": 1000,
+      "average": 4.27,
+      "low_star_percent": 15.2
+    },
+    "BOA": {
+      "reviews": 389,
+      "average": 4.04,
+      "low_star_percent": 21.6
+    },
+    "Dashen": {
+      "reviews": 122,
+      "average": 3.71,
+      "low_star_percent": 27.9
+    }
+  },
+  "top_themes": {
+    "CBE": [
+      {
+        "theme": "Transfers and payments",
+        "reviews": 23,
+        "percent": 15.1
+      },
+      {
+        "theme": "Updates",
+        "reviews": 23,
+        "percent": 15.1
+      },
+      {
+        "theme": "Network and sync",
+        "reviews": 22,
+        "percent": 14.5
+      }
+    ],
+    "BOA": [
+      {
+        "theme": "Does not work or open",
+        "reviews": 50,
+        "percent": 17.5
+      },
+      {
+        "theme": "Crashes and errors",
+        "reviews": 44,
+        "percent": 15.4
+      },
+      {
+        "theme": "Transfers and payments",
+        "reviews": 28,
+        "percent": 9.8
+      }
+    ],
+    "Dashen": [
+      {
+        "theme": "Transfers and payments",
+        "reviews": 37,
+        "percent": 15.7
+      },
+      {
+        "theme": "Does not work or open",
+        "reviews": 37,
+        "percent": 15.7
+      },
+      {
+        "theme": "Slow or loading",
+        "reviews": 35,
+        "percent": 14.8
+      }
+    ]
+  }
+}
